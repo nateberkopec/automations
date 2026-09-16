@@ -1,8 +1,8 @@
 require_relative "test_helper"
 
 class StarContributedReposTest < Minitest::Test
-  Discovery = Data.define(:repositories) do
-    def call = repositories
+  Discovery = Data.define(:result) do
+    def call = result
   end
 
   class Client
@@ -25,9 +25,12 @@ class StarContributedReposTest < Minitest::Test
 
     assert_empty client.puts
     assert_equal ["owner/new"], result.newly_starred
+    assert_equal 1, result.public_discovered
+    assert_equal 1, result.private_discovered
+    assert_equal 12, result.private_repositories_checked
   end
 
-  def test_apply_stars_only_unstarred_repositories
+  def test_apply_stars_only_verified_unstarred_repositories
     client = Client.new
     task = Automations::StarContributedRepos.new(client: client, discovery: discovery, dry_run: false)
 
@@ -39,9 +42,11 @@ class StarContributedReposTest < Minitest::Test
   private
 
   def discovery
-    Discovery.new([
-      {"nameWithOwner" => "owner/already", "viewerHasStarred" => true},
-      {"nameWithOwner" => "owner/new", "viewerHasStarred" => false}
-    ])
+    repositories = [
+      {"nameWithOwner" => "owner/already", "isPrivate" => false, "viewerHasStarred" => true},
+      {"nameWithOwner" => "owner/new", "isPrivate" => true, "viewerHasStarred" => false}
+    ]
+    result = Automations::RepositoryDiscovery::Result.new(repositories, 12)
+    Discovery.new(result)
   end
 end

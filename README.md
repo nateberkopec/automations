@@ -27,9 +27,11 @@ GH_TOKEN="$(gh auth token)" docker run --rm -e GH_TOKEN automations star-contrib
 
 ### Discovery limits
 
-Discovery uses GitHub's GraphQL contribution history in one-year windows, from account creation through today. This keeps request volume low and includes private repositories visible to the token. GitHub only counts commits that qualify as contributions, notably commits associated with the account and made to a repository's default branch (or `gh-pages`). Deleted repositories, commits not linked to the account, and work only on non-default branches are not discoverable this way.
+Public repository discovery uses GitHub's GraphQL contribution history in one-year windows, from account creation through today. GitHub returns at most 100 repositories per yearly window and does not paginate this connection. The task fails instead of silently returning partial results if a window reaches that limit.
 
-GitHub returns at most 100 repositories per yearly window and does not paginate this connection. The task fails instead of silently returning partial results if a window reaches that limit.
+GitHub's contribution collection does not identify private repositories in this token context. Private discovery therefore paginates every private repository accessible to the token and asks GitHub's commits API whether its default branch contains a commit authored by the authenticated login. A private repository is eligible only after that check succeeds. Empty repositories are excluded; authentication, authorization, rate-limit, and repository errors fail the run rather than silently excluding a repository.
+
+The commits API matches commits GitHub associates with the login, including merged commits reachable from the default branch. It does not search unmerged commits that exist only on another branch. Enumerating every branch is not practical or reliably bounded: a single accessible client repository can have thousands of branches. Deleted repositories, inaccessible repositories, commits not associated with the account, and unmerged work only on non-default branches cannot be discovered.
 
 ## Scheduling and history
 
