@@ -29,6 +29,7 @@ jobs:
       - name: Build image
         run: docker build --tag automations .
       - name: Run task
+        shell: bash
         env:
           AUTOMATIONS_GITHUB_TOKEN: ${{ secrets.AUTOMATIONS_GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
@@ -40,7 +41,12 @@ jobs:
           fi
           docker run --rm \
             -e AUTOMATIONS_GITHUB_TOKEN \
-            automations star-contributed-repos "${args[@]}" | tee run-output.txt
+            automations star-contributed-repos "${args[@]}" 2>&1 | tee run-output.txt
+      - name: Publish run summary
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -f run-output.txt ]; then exit 0; fi
           {
             echo '```text'
             cat run-output.txt
