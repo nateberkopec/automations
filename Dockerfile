@@ -1,8 +1,8 @@
 FROM ruby:3.4-alpine
 
 WORKDIR /app
-COPY bin/automations /usr/local/bin/automations
+COPY bin/automations /app/bin/automations
 COPY lib/ /app/lib/
-RUN chmod +x /usr/local/bin/automations
+RUN chmod +x /app/bin/automations
 
-ENTRYPOINT ["automations"]
+ENTRYPOINT ["/app/bin/automations"]

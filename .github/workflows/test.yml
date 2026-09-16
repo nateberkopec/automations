@@ -1,0 +1,31 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - run: bundle exec rake test
+      - run: docker build --tag automations:test .
+      - name: Smoke test container entrypoint without credentials
+        run: |
+          set +e
+          output=$(docker run --rm automations:test star-contributed-repos 2>&1)
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          test "$status" -eq 1
+          echo "$output" | grep -F 'AUTOMATIONS_GITHUB_TOKEN'
+          if echo "$output" | grep -F 'LoadError'; then exit 1; fi
