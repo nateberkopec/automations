@@ -1,0 +1,3 @@
+require_relative "automations/github_client"
+require_relative "automations/repository_discovery"
+require_relative "automations/star_contributed_repos"

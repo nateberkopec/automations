@@ -1,0 +1,48 @@
+name: Star contributed repositories
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Do not change stars
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  star:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require user token
+        env:
+          AUTOMATIONS_GITHUB_TOKEN: ${{ secrets.AUTOMATIONS_GITHUB_TOKEN }}
+        run: |
+          if [ -z "$AUTOMATIONS_GITHUB_TOKEN" ]; then
+            echo 'Missing repository secret AUTOMATIONS_GITHUB_TOKEN' >&2
+            exit 1
+          fi
+      - name: Build image
+        run: docker build --tag automations .
+      - name: Run task
+        env:
+          AUTOMATIONS_GITHUB_TOKEN: ${{ secrets.AUTOMATIONS_GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          MANUAL_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          if [ "$EVENT_NAME" = schedule ] || [ "$MANUAL_DRY_RUN" = false ]; then
+            args+=(--apply)
+          fi
+          docker run --rm \
+            -e AUTOMATIONS_GITHUB_TOKEN \
+            automations star-contributed-repos "${args[@]}" | tee run-output.txt
+          {
+            echo '```text'
+            cat run-output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
