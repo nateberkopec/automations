@@ -50,47 +50,6 @@ A classic personal access token is currently the practical choice for automatica
 
 A fine-grained token can be restricted to selected repositories, but then new repositories are not discovered automatically, which conflicts with this task's purpose. Store the token only as the repository secret; never commit it or publish it in an image.
 
-## Bike rain alerts
-
-`rain-alert` replaces the automation from `nateberkopec/bikentfy`. It checks Open-Meteo for precipitation in the next 24 hours and sends the same “Cover the bike!” notification to ntfy.sh when rain is expected. Successful applied runs also ping Dead Man's Snitch if configured. Failed weather, notification, or heartbeat requests fail the task.
-
-[`.github/workflows/rain_alert.yml`](.github/workflows/rain_alert.yml) preserves the daily 07:00 UTC schedule (16:00 JST). Scheduled runs send notifications; manual runs default to dry-run, without notifications or heartbeat pings. Clear **Do not send notifications or ping Dead Man's Snitch** to perform a live run.
-
-### Rain-alert secrets
-
-Set these repository Actions secrets using the existing configuration from bikentfy:
-
-| Secret | Value |
-| --- | --- |
-| `LATITUDE` | Location latitude |
-| `LONGITUDE` | Location longitude |
-| `NTFY_TOPIC` | Existing ntfy.sh topic |
-| `TIMEZONE` | IANA timezone, such as `Asia/Tokyo` |
-| `WEATHER_MODEL` | Open-Meteo model, such as `best_match` |
-| `SNITCH_ID` | Optional existing Dead Man's Snitch ID |
-
-All except `SNITCH_ID` are required. GitHub does not allow reading stored secret values back, so recreate them from their original source; do not commit them.
-
-For Tokyo, use `Asia/Tokyo` and choose either `best_match` (Open-Meteo's automatic selection) or `jma_seamless` (Japan Meteorological Agency models). JMA's regional MSM forecast covers Japan at approximately 5 km resolution with hourly precipitation, making `jma_seamless` a suitable choice for this 24-hour rain alert. `jma_msm` explicitly selects only that regional model. See the [forecast documentation](https://open-meteo.com/en/docs) and [JMA model documentation](https://open-meteo.com/en/docs/jma-api). `best_fit` is not a valid model value.
-
-City-level coordinates are sufficient if you do not want to provide a home location; forecasts are grid-based rather than house-specific. Keep coordinates in Actions secrets even when using an approximate location.
-
-Run locally with those variables already exported:
-
-```sh
-docker run --rm -e LATITUDE -e LONGITUDE -e NTFY_TOPIC -e TIMEZONE -e WEATHER_MODEL -e SNITCH_ID automations rain-alert
-```
-
-Append `--apply` to send notifications and ping the heartbeat.
-
-### Cutover from bikentfy
-
-1. Add the secrets above to this repository and deploy the workflow to its default branch.
-2. Run **Rain Alert** manually in dry-run mode, then in apply mode, and confirm success here.
-3. Disable the old **Rain Alert** workflow in `nateberkopec/bikentfy`, then archive that repository. Do not leave both schedules active.
-
-This task has no runtime dependency on the old repository. Keep the existing ntfy topic and Snitch ID so subscriptions and monitoring continue unchanged.
-
 ## Development
 
 Requires Ruby 3.2 or newer:
