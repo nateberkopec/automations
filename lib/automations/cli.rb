@@ -12,9 +12,14 @@ module Automations
 
     def run
       command = @arguments.shift
-      return usage("Unknown command: #{command.inspect}") unless command == "star-contributed-repos"
+      return usage("Unknown command: #{command.inspect}") unless %w[star-contributed-repos rain-alert].include?(command)
 
-      dry_run = parse_options
+      dry_run = parse_options(command)
+      if command == "rain-alert"
+        require_relative "rain_alert"
+        RainAlert.new(environment: @environment, output: @output, dry_run: dry_run).call
+        return 0
+      end
       token = @environment["AUTOMATIONS_GITHUB_TOKEN"] || @environment["GH_TOKEN"]
       client = GitHubClient.new(token: token)
       discovery = RepositoryDiscovery.new(client: client, progress: @error.method(:puts))
@@ -28,11 +33,11 @@ module Automations
 
     private
 
-    def parse_options
+    def parse_options(command)
       dry_run = true
       OptionParser.new do |options|
-        options.banner = "Usage: automations star-contributed-repos [--apply]"
-        options.on("--apply", "Star repositories (default is dry-run)") { dry_run = false }
+        options.banner = "Usage: automations #{command} [--apply]"
+        options.on("--apply", "Apply changes (default is dry-run)") { dry_run = false }
       end.parse!(@arguments)
       dry_run
     end
@@ -49,7 +54,7 @@ module Automations
 
     def usage(message)
       @error.puts(message)
-      @error.puts("Usage: automations star-contributed-repos [--apply]")
+      @error.puts("Usage: automations {star-contributed-repos|rain-alert} [--apply]")
       1
     end
   end
