@@ -22,7 +22,7 @@ module Automations
       uri = URI("https://api.open-meteo.com/v1/forecast")
       uri.query = URI.encode_www_form(latitude: @latitude, longitude: @longitude,
         hourly: "precipitation", timezone: @timezone, models: @model, forecast_days: 3)
-      weather = JSON.parse(successful_response(Net::HTTP.get_response(uri)).body)
+      weather = JSON.parse(with_retries { successful_response(Net::HTTP.get_response(uri)) }.body)
       hourly = weather.fetch("hourly")
       current_hour = hourly.fetch("time").index(now.strftime("%Y-%m-%dT%H:00"))
       raise "Forecast does not include the current hour" unless current_hour
@@ -42,19 +42,28 @@ module Automations
           notify_uri = URI("https://ntfy.sh/#{@topic}")
           request = Net::HTTP::Post.new(notify_uri)
           request.body = notification
-          successful_response(Net::HTTP.start(notify_uri.hostname, notify_uri.port, use_ssl: true) { |http| http.request(request) })
+          with_retries { successful_response(Net::HTTP.start(notify_uri.hostname, notify_uri.port, use_ssl: true) { |http| http.request(request) }) }
         end
         @output.puts("#{@dry_run ? "Would notify" : "Notification sent"}: #{notification}")
       else
         @output.puts("No rain expected in the next 24 hours.")
       end
       unless @dry_run || @snitch_id.to_s.empty?
-        successful_response(Net::HTTP.get_response(URI("https://nosnch.in/#{@snitch_id}")))
+        with_retries { successful_response(Net::HTTP.get_response(URI("https://nosnch.in/#{@snitch_id}"))) }
         @output.puts("Pinged Dead Man's Snitch.")
       end
     end
 
     private
+
+    def with_retries(attempts: 3)
+      yield
+    rescue Net::OpenTimeout, Net::ReadTimeout, SocketError, SystemCallError, OpenSSL::SSL::SSLError
+      attempts -= 1
+      raise if attempts.zero?
+      sleep 10
+      retry
+    end
 
     def successful_response(response)
       raise "HTTP request failed (#{response.code})" unless response.is_a?(Net::HTTPSuccess)
