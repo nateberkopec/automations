@@ -1,6 +1,6 @@
 # Automations
 
-Private, scheduled personal automations packaged as one Docker image. Each task is an ordinary CLI command that runs the same way locally and in GitHub Actions.
+Scheduled personal automations packaged as one Docker image. Each task is an ordinary CLI command that runs the same way locally and on the homelab.
 
 ## Star contributed repositories
 
@@ -35,20 +35,21 @@ The commits API matches commits GitHub associates with the login, including merg
 
 ## Scheduling and history
 
-[`.github/workflows/star-contributed-repos.yml`](.github/workflows/star-contributed-repos.yml) runs every Monday at 09:17 UTC. Scheduled runs apply changes. Manually dispatched runs default to dry-run and require explicitly clearing **Do not change stars** to apply.
+Every push to `main` publishes `ghcr.io/nateberkopec/automations:latest` and `:<sha>` for linux/arm64. The [homelab](https://github.com/nateberkopec/homelab) repo runs each task as a Nomad periodic job on `home-vm`, pinned to an image digest, and reads its settings from 1Password. Nomad keeps each run's status and logs. Failures exit nonzero, so the run shows as failed.
 
-The Actions page retains status and logs for each run. Every successful run also writes counts and newly starred repository names to the run summary. API, authentication, discovery-limit, and starring failures exit nonzero so the workflow is visibly failed.
+- `star-contributed-repos --apply` runs every Monday at 18:17 JST.
+- `rain-alert --apply` runs daily at 16:00 JST.
 
-### Required secret
+### Required token
 
-Create a repository Actions secret named `AUTOMATIONS_GITHUB_TOKEN`. Do not use the workflow's `GITHUB_TOKEN`: it represents the automation installation rather than your user account and cannot manage your personal stars.
+`star-contributed-repos` reads `AUTOMATIONS_GITHUB_TOKEN`. It must be your own token: an Actions `GITHUB_TOKEN` represents an app installation and cannot manage your personal stars.
 
 A classic personal access token is currently the practical choice for automatically discovering future repositories. Use:
 
 - `public_repo` if only public repositories should be discovered and starred.
 - `repo` if private repositories should also be included. This is broad access; GitHub does not offer a narrower classic scope for private repository stars.
 
-A fine-grained token can be restricted to selected repositories, but then new repositories are not discovered automatically, which conflicts with this task's purpose. Store the token only as the repository secret; never commit it or publish it in an image.
+A fine-grained token can be restricted to selected repositories, but then new repositories are not discovered automatically, which conflicts with this task's purpose. Never commit the token or publish it in an image.
 
 ## Development
 
@@ -59,4 +60,4 @@ bundle install
 bundle exec rake test
 ```
 
-New tasks should be separate CLI commands with dry-run defaults, tests, useful stdout summaries, and nonzero exits on failure. Give each task its own workflow so its history and schedule remain easy to inspect.
+New tasks should be separate CLI commands with dry-run defaults, tests, useful stdout summaries, and nonzero exits on failure. Give each task its own Nomad job so its history and schedule remain easy to inspect.
